@@ -1,0 +1,146 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+   moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  id           String                @id @default(uuid()) @db.Uuid
+  username     String                @unique @db.VarChar(100)
+  email        String                @unique @db.VarChar(255)
+  passwordHash String                @map("password_hash") @db.Text
+  role         String                @db.VarChar(20)
+
+  staff        Staff?
+  schedules    Schedule[]            @relation("ScheduleOwner")
+  collaborators ScheduleCollaborator[]
+
+  @@map("users")
+}
+
+model Department {
+  id           String                    @id @db.Uuid
+  name         String                    @unique @db.VarChar(255)
+  code         String?                   @db.VarChar(100)
+
+  staff        Staff[]
+  preparations ScheduleEntryPreparation[]
+
+  @@map("departments")
+}
+
+model Staff {
+  id           String          @id @db.Uuid
+  name         String          @db.VarChar(255)
+  position     String?         @db.VarChar(255)
+  departmentId String?         @map("department_id") @db.Uuid
+  userId       String?         @unique @map("user_id") @db.Uuid
+
+  department   Department?    @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user         User?          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  chairs       ScheduleEntryChair[]
+  participants ScheduleEntryParticipant[]
+
+  @@map("staff")
+}
+
+model Location {
+  id       String           @id @db.Uuid
+  name     String           @db.VarChar(255)
+  address  String?          @db.Text
+
+  entries  ScheduleEntry[]
+
+  @@map("locations")
+}
+
+model Schedule {
+  id             String                 @id @db.Uuid
+  title          String                 @db.VarChar(500)
+  weekStart      DateTime               @map("week_start") @db.Date
+  weekEnd        DateTime               @map("week_end") @db.Date
+  visibility     String                 @db.VarChar(20)
+  ownerId        String                 @map("owner_id") @db.Uuid
+
+  owner          User                   @relation("ScheduleOwner", fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  collaborators  ScheduleCollaborator[]
+  entries        ScheduleEntry[]
+
+  @@map("schedules")
+}
+
+model ScheduleCollaborator {
+  id         String   @id @db.Uuid
+  scheduleId String   @map("schedule_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  permission String   @db.VarChar(20)
+
+  schedule   Schedule @relation(fields: [scheduleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user       User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([scheduleId, userId])
+  @@map("schedule_collaborators")
+}
+
+model ScheduleEntry {
+  id          String       @id @db.Uuid
+  scheduleId  String       @map("schedule_id") @db.Uuid
+  date        DateTime     @db.Date
+  session     String       @db.VarChar(20)
+  startTime   DateTime?    @map("start_time") @db.Time(0)
+  endTime     DateTime?    @map("end_time") @db.Time(0)
+  content     String       @db.Text
+  locationId  String?      @map("location_id") @db.Uuid
+
+  schedule    Schedule     @relation(fields: [scheduleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  location    Location?    @relation(fields: [locationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  chairs      ScheduleEntryChair[]
+  participants ScheduleEntryParticipant[]
+  preparations ScheduleEntryPreparation[]
+
+  @@map("schedule_entries")
+}
+
+model ScheduleEntryChair {
+  id       String        @id @db.Uuid
+  entryId  String        @map("entry_id") @db.Uuid
+  staffId  String        @map("staff_id") @db.Uuid
+
+  entry    ScheduleEntry @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  staff    Staff         @relation(fields: [staffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([entryId, staffId])
+  @@map("schedule_entry_chairs")
+}
+
+model ScheduleEntryParticipant {
+  id       String        @id @db.Uuid
+  entryId  String        @map("entry_id") @db.Uuid
+  staffId  String        @map("staff_id") @db.Uuid
+
+  entry    ScheduleEntry @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  staff    Staff         @relation(fields: [staffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([entryId, staffId])
+  @@map("schedule_entry_participants")
+}
+
+model ScheduleEntryPreparation {
+  id           String        @id @db.Uuid
+  entryId      String        @map("entry_id") @db.Uuid
+  departmentId String        @map("department_id") @db.Uuid
+
+  entry        ScheduleEntry @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  department   Department    @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([entryId, departmentId])
+  @@map("schedule_entry_preparations")
+}
